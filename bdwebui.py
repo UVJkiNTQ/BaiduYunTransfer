@@ -545,7 +545,6 @@ def clear_auth():
     
     return render_template('confirm_clear.html')
 
-
+create_templates()
 if __name__ == '__main__':
-    create_templates()
     app.run(debug=False, port=5000)
