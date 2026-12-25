@@ -1,0 +1,12 @@
+.git
+.github
+.gitignore
+.env
+data
+tests
+__pycache__
+*.pyc
+.pytest_cache
+BaiduYunTransfer.conf
+README.md
+docker-compose.yml

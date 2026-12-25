@@ -1,27 +1,29 @@
-# 使用官方Python基础镜像
-FROM python:3.9-slim
+FROM python:3.12-slim
 
-# 设置工作目录
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    DATA_DIR=/app/data \
+    PORT=5000
+
 WORKDIR /app
 
-# 安装依赖
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# 复制应用文件
-COPY . .
+RUN useradd --uid 1000 --create-home --shell /usr/sbin/nologin appuser \
+    && mkdir -p /app/data \
+    && chown -R appuser:appuser /app
 
-# 暴露端口
+COPY --chown=appuser:appuser baidu_transfer.py BaiduYunTransfer.py bdwebui.py ./
+COPY --chown=appuser:appuser templates ./templates
+COPY --chown=appuser:appuser static ./static
+
+USER appuser
+
+VOLUME ["/app/data"]
 EXPOSE 5000
 
-# 设置环境变量
-ENV FLASK_APP=bdwebui.py
-ENV FLASK_ENV=production
-ENV FLASK_SECRET_KEY=${FLASK_SECRET_KEY:-default-secret-key}
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=3)" || exit 1
 
-# 启动命令 - 这里会自动生成随机密码如果ADMIN_PASSWORD未设置
-CMD ["sh", "-c", "python -m flask run --host=0.0.0.0 --port=5000"]
-
-# 或者如果你想要gunicorn运行:
-# RUN pip install gunicorn
-# CMD ["gunicorn", "--bind", "0.0.0.0:5000", "bd:app"]
+CMD ["gunicorn", "--workers", "1", "--threads", "4", "--bind", "0.0.0.0:5000", "--access-logfile", "-", "bdwebui:app"]

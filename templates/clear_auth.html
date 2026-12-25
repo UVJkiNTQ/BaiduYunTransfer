@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}清除授权 · BaiduYunTransfer{% endblock %}
+
+{% block content %}
+<section class="card card-narrow">
+  <h1 id="clear-heading">确认清除授权</h1>
+  <p class="muted">清除后将删除本地保存的百度网盘 Token，需要重新授权才能继续使用转存功能。</p>
+
+  <form method="POST" action="{{ url_for('clear_auth') }}" aria-labelledby="clear-heading" data-validate-form>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+    <div class="field">
+      <label for="clear-password">管理员密码 <span aria-hidden="true">*</span></label>
+      <span id="clear-password-hint" class="hint">请再次输入管理员密码以确认此操作。</span>
+      <div class="password-row">
+        <input
+          type="password"
+          id="clear-password"
+          name="password"
+          required
+          autocomplete="current-password"
+          enterkeyhint="done"
+          aria-describedby="clear-password-hint"
+          data-error="clear-password-error"
+        >
+        <button
+          type="button"
+          class="btn-secondary toggle-password"
+          data-password-toggle="clear-password"
+          aria-pressed="false"
+          aria-label="显示密码"
+        >显示</button>
+      </div>
+      <div id="clear-password-error" class="error-msg">
+        <span role="img" aria-label="错误">⚠</span> 请输入管理员密码以确认清除。
+      </div>
+    </div>
+
+    <div class="form-actions">
+      <button type="submit" class="btn-danger">确认清除授权</button>
+      <a class="btn-secondary" href="{{ url_for('index') }}">取消</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>{% block title %}百度网盘转存工具{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v=asset_version) }}">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="{{ url_for('index') }}">BaiduYunTransfer</a>
+      <nav aria-label="主导航" class="nav-links">
+        <a href="{{ url_for('index') }}" {% if request.endpoint == 'index' %}aria-current="page"{% endif %}>转存工作台</a>
+        {% if is_admin %}
+          <a href="{{ url_for('auth') }}" {% if request.endpoint == 'auth' %}aria-current="page"{% endif %}>授权管理</a>
+          <form method="POST" action="{{ url_for('logout') }}" class="inline-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button type="submit" class="btn-link">退出登录</button>
+          </form>
+        {% elif request.endpoint != 'login' %}
+          <a href="{{ url_for('login') }}">管理员登录</a>
+        {% endif %}
+      </nav>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flash-stack" role="status" aria-live="polite">
+          {% for category, message in messages %}
+            <div class="alert alert-{{ category }}">
+              <span class="alert-badge" aria-hidden="true">{{ '✓' if category == 'success' else '!' }}</span>
+              <span>{{ message }}</span>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+  </main>
+
+  <script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='app.js', v=asset_version) }}" defer></script>
+</body>
+</html>

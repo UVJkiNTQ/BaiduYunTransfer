@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}管理员登录 · BaiduYunTransfer{% endblock %}
+
+{% block content %}
+<section class="card card-narrow">
+  <h1 id="login-heading">管理员登录</h1>
+  <p class="muted">请输入管理员密码以访问转存与授权管理功能。</p>
+
+  <form method="POST" action="{{ url_for('login') }}" aria-labelledby="login-heading" data-validate-form>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="next" value="{{ next_url }}">
+
+    <div class="field">
+      <label for="admin-password">管理员密码 <span aria-hidden="true">*</span></label>
+      <span id="admin-password-hint" class="hint">可通过环境变量 ADMIN_PASSWORD 设置，未设置时请查看容器启动日志。</span>
+      <div class="password-row">
+        <input
+          type="password"
+          id="admin-password"
+          name="password"
+          required
+          autocomplete="current-password"
+          enterkeyhint="done"
+          aria-describedby="admin-password-hint"
+          data-error="admin-password-error"
+        >
+        <button
+          type="button"
+          class="btn-secondary toggle-password"
+          data-password-toggle="admin-password"
+          aria-pressed="false"
+          aria-label="显示密码"
+        >显示</button>
+      </div>
+      <div id="admin-password-error" class="error-msg">
+        <span role="img" aria-label="错误">⚠</span> 请输入管理员密码。
+      </div>
+    </div>
+
+    <button type="submit" class="btn-primary">登录</button>
+  </form>
+</section>
+{% endblock %}

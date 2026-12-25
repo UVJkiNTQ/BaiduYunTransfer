@@ -1,0 +1,213 @@
+{% extends "base.html" %}
+{% block title %}转存工作台 · BaiduYunTransfer{% endblock %}
+
+{% block content %}
+<section class="card status-card" aria-labelledby="auth-status-heading">
+  <div class="status-header">
+    <div>
+      <h2 id="auth-status-heading">授权状态</h2>
+      {% if not auth_status.configured %}
+        <p class="status-text status-error">
+          <span class="pill pill-failed">未配置密钥</span>
+          请在服务端设置环境变量 <code>BAIDU_API_KEY</code> 与 <code>BAIDU_SECRET_KEY</code>。
+        </p>
+      {% elif auth_status.authorized %}
+        <p class="status-text">
+          <span class="pill pill-success">已授权</span>
+          最近更新：{{ auth_updated_at }}（预计剩余 {{ auth_status.days_remaining }} 天自动续期）
+        </p>
+      {% else %}
+        <p class="status-text status-error">
+          <span class="pill pill-failed">未授权</span>
+          请先完成百度网盘 OAuth2.0 授权后再发起转存。
+        </p>
+      {% endif %}
+    </div>
+    {% if is_admin %}
+      <div class="status-actions">
+        <a class="btn-secondary" href="{{ url_for('auth') }}">
+          {{ '重新授权' if auth_status.authorized else '前往授权' }}
+        </a>
+        {% if auth_status.authorized %}
+          <a class="btn-danger-outline" href="{{ url_for('clear_auth') }}">清除授权</a>
+        {% endif %}
+      </div>
+    {% endif %}
+  </div>
+</section>
+
+<section class="card" aria-labelledby="transfer-heading">
+  <h1 id="transfer-heading">百度网盘分享转存</h1>
+
+  <form
+    id="transfer-form"
+    method="POST"
+    action="{{ url_for('index') }}"
+    data-api-url="{{ url_for('api_transfer') }}"
+    data-csrf-token="{{ csrf_token }}"
+    aria-labelledby="transfer-heading"
+    data-validate-form
+  >
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+    <div class="field">
+      <label for="share-input">分享链接或完整分享文案 <span aria-hidden="true">*</span></label>
+      <span id="share-input-hint" class="hint">
+        支持直接粘贴百度网盘分享文案（自动提取链接与提取码），也支持多行粘贴批量转存。
+      </span>
+      <textarea
+        id="share-input"
+        name="share_input"
+        rows="4"
+        required
+        autocorrect="off"
+        autocapitalize="none"
+        spellcheck="false"
+        placeholder="例如：&#10;链接: https://pan.baidu.com/s/1xxx 提取码: abcd&#10;或 https://pan.baidu.com/s/1yyy?pwd=efgh"
+        aria-describedby="share-input-hint"
+        data-error="share-input-error"
+      >{{ form_values.share_input }}</textarea>
+      <div id="share-input-error" class="error-msg">
+        <span role="img" aria-label="错误">⚠</span> 请至少输入一条有效的百度网盘分享链接。
+      </div>
+    </div>
+
+    <div class="field-row">
+      <div class="field">
+        <label for="share-password">提取码（可选）</label>
+        <span id="share-password-hint" class="hint">若链接中已带 ?pwd= 或分享文案含提取码，或为公开分享，可留空。</span>
+        <input
+          type="text"
+          id="share-password"
+          name="password"
+          value="{{ form_values.password }}"
+          maxlength="4"
+          pattern="[0-9A-Za-z]{4}"
+          autocorrect="off"
+          autocapitalize="none"
+          spellcheck="false"
+          enterkeyhint="done"
+          placeholder="4 位提取码"
+          aria-describedby="share-password-hint"
+          data-error="share-password-error"
+        >
+        <div id="share-password-error" class="error-msg">
+          <span role="img" aria-label="错误">⚠</span> 提取码应为 4 位字母或数字（公开分享请留空）。
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="field-label">保存位置（固定）</span>
+        <span class="hint">每条链接会自动在下方目录内创建独立的 8 位 CRC32 子目录。</span>
+        <div class="readonly-path"><code>{{ base_save_path }}/&lt;CRC32&gt;</code></div>
+      </div>
+    </div>
+
+    <details class="advanced-box">
+      <summary>高级选项：转存后重命名（仅单条链接时可用）</summary>
+      <div class="field">
+        <label for="rename-list">新名称列表（每行一个）</label>
+        <span id="rename-list-hint" class="hint">需与分享根目录下的文件/文件夹数量一致并按顺序对应，留空则保持原名。</span>
+        <textarea
+          id="rename-list"
+          name="rename_list"
+          rows="2"
+          autocorrect="off"
+          autocapitalize="none"
+          spellcheck="false"
+          aria-describedby="rename-list-hint"
+          placeholder="例如：新文件夹名称"
+        >{{ form_values.rename_list }}</textarea>
+      </div>
+    </details>
+
+    <div class="form-actions">
+      <button type="submit" class="btn-primary" id="submit-transfer-btn">开始转存</button>
+    </div>
+  </form>
+
+  <div id="form-feedback" class="alert form-feedback" role="status" aria-live="polite" hidden></div>
+  <div id="redirect-banner" class="redirect-banner" role="status" aria-live="polite" hidden></div>
+</section>
+
+<section class="card" aria-labelledby="history-table-caption">
+  <div class="section-header">
+    <div>
+      <h2 id="history-table-caption">转存任务与结果</h2>
+      <p class="muted small section-subtitle">
+        {{ '管理员视图：显示全部转存任务' if is_admin else '仅显示您当前会话提交的转存任务' }}
+      </p>
+    </div>
+    <div class="status-actions">
+      {% if success_redirect_url %}
+        <a class="btn-secondary" href="{{ success_redirect_url }}" target="_blank" rel="noopener noreferrer">打开共享目录 ↗</a>
+      {% endif %}
+      <button type="button" class="btn-secondary" id="refresh-tasks-btn">刷新状态</button>
+    </div>
+  </div>
+
+  <div
+    tabindex="0"
+    role="region"
+    aria-labelledby="history-table-caption"
+    class="table-wrapper"
+    data-tasks-url="{{ url_for('api_list_tasks') }}"
+    id="tasks-container"
+  >
+    <table class="tasks-table">
+      <caption class="visually-hidden">最近提交的百度网盘转存任务状态与详情</caption>
+      <thead>
+        <tr>
+          <th scope="col">任务 ID</th>
+          <th scope="col">状态</th>
+          <th scope="col">分享链接与目标路径</th>
+          <th scope="col">结果与详情</th>
+          <th scope="col">提交时间</th>
+        </tr>
+      </thead>
+      <tbody id="tasks-tbody">
+        {% if tasks %}
+          {% for task in tasks %}
+            <tr>
+              <th scope="row"><code>{{ task.id }}</code></th>
+              <td>
+                <span class="pill pill-{{ task.status }}">
+                  {% if task.status == 'pending' %}排队中
+                  {% elif task.status == 'running' %}执行中
+                  {% elif task.status == 'success' %}成功
+                  {% else %}失败{% endif %}
+                </span>
+              </td>
+              <td>
+                <div class="cell-url">{{ task.share_link }}</div>
+                <div class="muted small">目标：{{ task.save_path }}</div>
+              </td>
+              <td>
+                {% if task.error %}
+                  <div class="text-error">{{ task.error }}</div>
+                {% elif task.files %}
+                  <div>已转存 {{ task.files | length }} 项：{{ task.files | join(', ') }}</div>
+                {% else %}
+                  <div>{{ task.step }}</div>
+                {% endif %}
+                {% if task.status == 'success' and task.folder_url %}
+                  <div class="small">
+                    <a class="task-redirect-link" href="{{ task.folder_url }}" target="_blank" rel="noopener noreferrer">
+                      打开存储目录（{{ task.save_path }}）↗
+                    </a>
+                  </div>
+                {% endif %}
+              </td>
+              <td>{{ task.created_at }}</td>
+            </tr>
+          {% endfor %}
+        {% else %}
+          <tr class="empty-row">
+            <td colspan="5" class="muted">暂无转存任务，提交上方表单即可在此实时查看结果。</td>
+          </tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

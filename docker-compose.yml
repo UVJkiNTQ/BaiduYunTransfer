@@ -1,0 +1,15 @@
+services:
+  baidu-transfer:
+    build: .
+    image: baidu-yun-transfer:latest
+    container_name: baidu-yun-transfer
+    restart: unless-stopped
+    ports:
+      - "${BIND_HOST:-127.0.0.1}:5000:5000"
+      - "[::1]:5000:5000"
+    env_file:
+      - .env
+    environment:
+      DATA_DIR: /app/data
+    volumes:
+      - ./data:/app/data

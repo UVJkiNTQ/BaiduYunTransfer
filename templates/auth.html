@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}授权管理 · BaiduYunTransfer{% endblock %}
+
+{% block content %}
+<section class="card card-narrow">
+  <h1 id="auth-heading">百度网盘 OAuth2.0 授权</h1>
+
+  {% if not auth_status.configured %}
+    <div class="alert alert-error">
+      <span class="alert-badge" aria-hidden="true">!</span>
+      <span>未检测到 <code>BAIDU_API_KEY</code> 或 <code>BAIDU_SECRET_KEY</code>，请先在服务端配置后再进行授权。</span>
+    </div>
+  {% else %}
+    <ol class="steps-list">
+      <li class="step-item">
+        <h2>步骤 1：获取授权码</h2>
+        <p class="muted">点击下方按钮打开百度开放平台授权页，登录您的百度网盘账号并同意授权，然后复制页面返回的授权码。</p>
+        <p>
+          <a class="btn-secondary" href="{{ auth_url }}" target="_blank" rel="noopener noreferrer">打开百度授权页面 ↗</a>
+        </p>
+      </li>
+
+      <li class="step-item">
+        <h2>步骤 2：填写授权码</h2>
+        <form method="POST" action="{{ url_for('auth') }}" aria-labelledby="auth-heading" data-validate-form>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+          <div class="field">
+            <label for="auth-code">授权码 <span aria-hidden="true">*</span></label>
+            <span id="auth-code-hint" class="hint">粘贴百度授权页面显示的授权码（code）。</span>
+            <input
+              type="text"
+              id="auth-code"
+              name="auth_code"
+              required
+              autocorrect="off"
+              autocapitalize="none"
+              spellcheck="false"
+              enterkeyhint="done"
+              placeholder="请输入授权码"
+              aria-describedby="auth-code-hint"
+              data-error="auth-code-error"
+            >
+            <div id="auth-code-error" class="error-msg">
+              <span role="img" aria-label="错误">⚠</span> 请输入从百度授权页面获取的授权码。
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" class="btn-primary">保存授权</button>
+            <a class="btn-secondary" href="{{ url_for('index') }}">返回工作台</a>
+          </div>
+        </form>
+      </li>
+    </ol>
+  {% endif %}
+</section>
+{% endblock %}
